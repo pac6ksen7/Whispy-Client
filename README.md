@@ -24,10 +24,6 @@ Zrzut ekranu: wrzuć plik do docs/screenshot.png i usuń znaczniki komentarza.
 </div>
 -->
 
-## Wersje gry
-
-Obsługiwane wersje: **1.21.4**, **1.21.11** i **26.2**, wszystkie na Fabric.
-
 ## Instalacja
 
 **Wymagania:** 64-bitowy Linux albo Windows 10/11, kilka GB wolnego miejsca i konto z kupionym Minecraft: Java Edition.
@@ -90,10 +86,6 @@ Zbudowanie paczek dla Twojego systemu:
 cargo tauri build
 ```
 
-## Informacja prawna
+## Informacje prawne
 
 Whispy Client to nieoficjalny projekt, niepowiązany z Mojang ani Microsoft.
-
-**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
-
-Minecraft jest znakiem towarowym Mojang Synergies AB. Mody należą do swoich autorów i są pobierane bezpośrednio z Modrinth.
