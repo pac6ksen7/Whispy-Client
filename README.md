@@ -26,7 +26,20 @@ Screenshot: add a file at docs/screenshot.png and remove the comment markers.
 
 ## Installation
 
-**Requirements:** 64-bit Linux or Windows 10/11, a few GB of free disk space, and an account that owns Minecraft: Java Edition.
+## Requirements
+
+<div align="center">
+
+| | Minimum | Recommended |
+|:--|:--|:--|
+| **System** | Windows 10 (64-bit)<br>Linux Mint 21 / Ubuntu 22.04 / Debian 12 | Windows 11<br>Latest Linux Mint / Ubuntu / Fedora |
+| **Processor** | 4 cores<br><sub>Intel Core i3-10100 / AMD Ryzen 3 3100</sub> | 6 cores<br><sub>Intel Core i5-12400 / AMD Ryzen 5 5600</sub> |
+| **Memory** | 8 GB RAM<br><sub>12 GB with integrated graphics</sub> | 16 GB RAM |
+| **Graphics** | Vulkan 1.3, 2 GB VRAM | Vulkan 1.3, 6 GB VRAM<br><sub>GeForce RTX 2060 / Radeon RX 5600 XT / Arc A580</sub> |
+| **Storage** | 5 GB free | 10 GB free on an SSD |
+| **Expected performance** | 1080p, 30 FPS, Fast | 1080p, 60 FPS, Fancy |
+
+</div>
 
 You can find the files on the [Releases](../../releases/latest) page.
 
@@ -49,16 +62,6 @@ sudo dnf install ./file-name.rpm
 Download and run the `.exe` installer.
 
 The installer is not digitally signed, so Windows may show a SmartScreen warning. Only run files downloaded from the Releases page of this repository.
-
-## Backup
-
-1. In the settings, choose **Export** and select your profiles. You can include your worlds too.
-2. Move the `.whispy` file to a USB drive or the cloud.
-3. On a new or freshly reset system, install Whispy Client and drag the file onto the window.
-
-The launcher restores your profiles, mods and settings, and downloads the game versions and Java on its own. The same backup works on both Linux and Windows.
-
-Backups **do not contain account data**, so you need to sign in again in the game after restoring one.
 
 ## Building from source
 
