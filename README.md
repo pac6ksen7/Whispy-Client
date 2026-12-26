@@ -61,18 +61,18 @@ The installer is not digitally signed, so Windows may show a SmartScreen warning
 
 ## Requirements
 
-You need a purchased copy of Minecraft: Java Edition and a 64-bit Intel or AMD processor (x86_64). You do not have to install Java. The hardware below follows the official requirements of the game.
+You need a purchased copy of Minecraft: Java Edition and a 64-bit Intel or AMD processor (x86_64). You do not have to install Java. The table describes the launcher with its base mods, not vanilla Minecraft. Sodium needs OpenGL 4.5. Vulkan is optional and only available in 26.2.
 
 <div align="center">
 
 | | Minimum | Recommended |
 |:--|:--|:--|
 | **System** | Windows 10 (64-bit)<br>Linux Mint 21 / Ubuntu 22.04 / Debian 12 | Windows 11<br>Latest Linux Mint / Ubuntu / Fedora |
-| **Processor** | 4 cores<br><sub>Intel Core i3-10100 / AMD Ryzen 3 3100</sub> | 6 cores<br><sub>Intel Core i5-12400 / AMD Ryzen 5 5600</sub> |
-| **Memory** | 8 GB RAM<br><sub>12 GB with integrated graphics</sub> | 16 GB RAM |
-| **Graphics** | Vulkan 1.3, 2 GB VRAM | Vulkan 1.3, 6 GB VRAM<br><sub>GeForce RTX 2060 / Radeon RX 5600 XT / Arc A580</sub> |
-| **Storage** | 5 GB free | 10 GB free on an SSD |
-| **Expected performance** | 1080p, 30 FPS, Fast | 1080p, 60 FPS, Fancy |
+| **Processor** | 64-bit Intel or AMD, 4 threads | 6 cores |
+| **Memory** | 4 GB RAM<br><sub>the game gets 2 GB</sub> | 8 GB RAM<br><sub>16 GB for more than 80 mods</sub> |
+| **Graphics** | OpenGL 4.5 and current drivers<br><sub>most cards from the last 12 years</sub> | Dedicated graphics card<br><sub>for shaders and a high render distance</sub> |
+| **Storage** | 1 GB free<br><sub>one version takes about 0.7 GB, all three 1 GB</sub> | 5 GB free on an SSD<br><sub>for worlds, mods and backups</sub> |
+| **Internet** | For downloads and the first sign-in | |
 
 </div>
 

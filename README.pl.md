@@ -18,16 +18,18 @@ Nie ma reklam, newsów ani śledzenia. Łączy się tylko z serwerami Mojang, Fa
 
 ## Wymagania
 
-| | |
-|---|---|
-| System | Windows 10 lub 11, Linux Mint 21 lub nowszy, Ubuntu 22.04 lub nowsze, Fedora |
-| Procesor | 64-bitowy Intel albo AMD (x86_64) |
-| Pamięć | 8 GB, a ze zintegrowaną kartą graficzną 12 GB |
-| Karta graficzna | Vulkan 1.3 i 2 GB pamięci |
-| Dysk | około 1 GB na wszystkie trzy wersje gry, do tego światy i mody |
-| Gra | kupiony Minecraft: Java Edition i konto Microsoft |
+| | Minimalne | Zalecane |
+|---|---|---|
+| System | Windows 10 (64-bit), Linux Mint 21, Ubuntu 22.04, Debian 12 | Windows 11, najnowszy Linux Mint, Ubuntu lub Fedora |
+| Procesor | 64-bitowy Intel albo AMD, 4 wątki | 6 rdzeni |
+| Pamięć | 4 GB (gra dostaje 2 GB) | 8 GB, a przy ponad 80 modach 16 GB |
+| Karta graficzna | OpenGL 4.5 i aktualny sterownik (większość kart z ostatnich 12 lat) | osobna karta graficzna, jeśli mają działać shadery i duży zasięg widzenia |
+| Dysk | 1 GB (jedna wersja gry to około 0,7 GB, a wszystkie trzy 1 GB) | 5 GB na SSD, bo dochodzą światy, mody i kopie |
+| Internet | do pobierania i pierwszego logowania | |
 
-Wymagania sprzętowe są takie jak oficjalne wymagania gry. Javy nie trzeba instalować. Launcher pobiera właściwą i trzyma ją u siebie.
+Potrzebny jest też kupiony Minecraft: Java Edition i konto Microsoft.
+
+Tabela dotyczy launchera z modami podstawowymi, a nie zwykłego Minecrafta. OpenGL 4.5 jest potrzebny przez Sodium. Vulkan jest opcjonalny i dostępny tylko w 26.2. Javy nie trzeba instalować. Launcher pobiera właściwą i trzyma ją u siebie.
 
 ## Instalacja
 
