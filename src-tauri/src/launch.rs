@@ -50,7 +50,7 @@ pub fn prepare(
 ) -> Result<Launch> {
     let id = &installed.id;
     let game = paths.game(profile);
-    let natives = paths.version(id).join("natives");
+    let natives = paths.natives(id);
     for folder in [&game, &natives] {
         fs::create_dir_all(folder).map_err(|error| AppError::file(folder, error))?;
     }
@@ -150,7 +150,7 @@ fn arguments(
         ..
     } = installed;
     let game = text(game)?;
-    let natives = text(&paths.version(id).join("natives"))?;
+    let natives = text(&paths.natives(id))?;
     let assets = text(&paths.assets())?;
     let classpath = join(&classpath(paths, installed)?)?;
     let values = HashMap::from([

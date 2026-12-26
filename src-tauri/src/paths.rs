@@ -16,67 +16,11 @@ const DIR_NAME: &str = "whispy-client";
 #[derive(Debug, Clone)]
 pub struct Paths {
     root: PathBuf,
+    /// Java i jej biblioteki. To ten sam folder, chyba że Java nie umie odczytać jego nazwy.
+    programs: PathBuf,
     /// Blokada gry, dopóki korzysta z niej choć jedna operacja launchera.
     pub held: Arc<Mutex<Weak<GameLock>>>,
     names: Arc<Mutex<()>>,
-}
-
-/// Java na Windowsie zna tylko litery ze strony kodowej systemu, więc z folderu „Łukasz” na
-/// angielskim Windowsie by nie ruszyła. Krótka nazwa tego samego folderu ma same litery ASCII,
-/// a gdy krótkie nazwy są na dysku wyłączone, zastępuje ją połączenie z prostą ścieżką.
-#[cfg(windows)]
-fn for_java(folder: PathBuf) -> PathBuf {
-    use std::os::windows::ffi::{OsStrExt, OsStringExt};
-    use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
-
-    if is_ascii(&folder) {
-        return folder;
-    }
-    let long: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
-    let mut short = [0; 1024];
-    let length =
-        unsafe { GetShortPathNameW(long.as_ptr(), short.as_mut_ptr(), short.len() as u32) };
-    let short = short.get(..length as usize).unwrap_or_default();
-    let short = PathBuf::from(std::ffi::OsString::from_wide(short));
-    if !short.as_os_str().is_empty() && is_ascii(&short) {
-        return short;
-    }
-    let common = std::env::var_os("ProgramData").map(PathBuf::from);
-    common
-        .filter(|common| is_ascii(common))
-        .and_then(|common| simple_link(&folder, &common).ok())
-        .unwrap_or(folder)
-}
-
-#[cfg(windows)]
-fn is_ascii(path: &Path) -> bool {
-    path.to_str().is_some_and(str::is_ascii)
-}
-
-/// Połączenie w `common`, które prowadzi do `folder`. Każdy folder ma własne, zawsze to samo.
-#[cfg(windows)]
-fn simple_link(folder: &Path, common: &Path) -> std::io::Result<PathBuf> {
-    // FNV-1a: wynik nie może się zmienić między wersjami launchera.
-    let bytes = folder.as_os_str().as_encoded_bytes().iter();
-    let hash = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
-    });
-    let link = common.join(format!("{DIR_NAME}-{hash:016x}"));
-    if fs::symlink_metadata(&link).is_err() {
-        // Launcher i strażnik gry mogą robić to naraz, więc liczy się tylko, dokąd prowadzi.
-        let _ = crate::accounts::create_link(folder, &link);
-    }
-    // Folder jest wspólny dla wszystkich osób, więc pod tą nazwą mogłoby leżeć coś obcego.
-    if fs::canonicalize(&link)? == fs::canonicalize(folder)? {
-        Ok(link)
-    } else {
-        Err(std::io::ErrorKind::AlreadyExists.into())
-    }
-}
-
-#[cfg(not(windows))]
-fn for_java(folder: PathBuf) -> PathBuf {
-    folder
 }
 
 impl Paths {
@@ -85,11 +29,19 @@ impl Paths {
         let base = dirs::data_dir().ok_or(AppError::NoDataDir)?;
         let root = base.join(DIR_NAME);
         fs::create_dir_all(&root).map_err(|error| AppError::file(&root, error))?;
-        Self::at(for_java(root))
+        #[cfg(windows)]
+        let (root, programs) = simple::folders(root);
+        #[cfg(not(windows))]
+        let programs = root.clone();
+        Ok(Self {
+            programs,
+            ..Self::at(root)?
+        })
     }
 
     pub fn at(root: PathBuf) -> Result<Self> {
         let paths = Self {
+            programs: root.clone(),
             root,
             held: Arc::default(),
             names: Arc::default(),
@@ -130,6 +82,15 @@ impl Paths {
         self.versions().join(id)
     }
 
+    /// Biblioteki systemowe, które gra rozpakowuje przy starcie.
+    pub fn natives(&self, id: &str) -> PathBuf {
+        self.programs.join("versions").join(id).join("natives")
+    }
+
+    pub fn java(&self) -> PathBuf {
+        self.programs.join("java")
+    }
+
     pub fn assets(&self) -> PathBuf {
         self.root.join("assets")
     }
@@ -155,7 +116,8 @@ impl Paths {
 
     /// Ścieżka podana przez serwer, względem folderu danych. Nie może z niego wyjść.
     pub fn inside(&self, relative: &str) -> Result<PathBuf> {
-        safe_join(&self.root, relative)
+        let apart = relative.starts_with("java/");
+        safe_join(if apart { &self.programs } else { &self.root }, relative)
     }
 
     pub fn graphics(&self) -> PathBuf {
@@ -190,27 +152,179 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     write().map_err(|e| AppError::file(path, e))
 }
 
+/// Java na Windowsie zna tylko litery ze strony kodowej systemu, więc z folderu „Łukasz” na
+/// angielskim Windowsie by nie ruszyła.
+#[cfg(windows)]
+mod simple {
+    use std::ffi::OsString;
+    use std::hash::{BuildHasher, Hasher, RandomState};
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::path::{Path, PathBuf};
+    use std::{fs, io, ptr};
+
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Globalization::{
+        CP_ACP, CP_UTF8, GetACP, WC_NO_BEST_FIT_CHARS, WideCharToMultiByte,
+    };
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+    };
+    use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows_sys::Win32::Storage::FileSystem::{CreateDirectoryW, GetShortPathNameW};
+
+    /// Pełny dostęp mają tylko właściciel, system i administratorzy.
+    const PRIVATE: &str = "D:P(A;OICI;FA;;;OW)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+
+    /// Zwraca ścieżkę danych, którą można podać Javie, i folder na samą Javę i jej biblioteki.
+    pub fn folders(root: PathBuf) -> (PathBuf, PathBuf) {
+        if is_ascii(&root) {
+            return (root.clone(), root);
+        }
+        let short = short_name(&root);
+        if is_known(&root) {
+            let root = short.unwrap_or(root);
+            return (root.clone(), root);
+        }
+        let common = std::env::var_os("ProgramData").map(PathBuf::from);
+        let Some(programs) = common
+            .filter(|common| is_ascii(common))
+            .and_then(|common| programs(&root, &common).ok())
+        else {
+            let root = short.unwrap_or(root);
+            return (root.clone(), root);
+        };
+        // Krótkie nazwy bywają na dysku wyłączone. Wtedy do danych prowadzi połączenie folderów.
+        let data = short.or_else(|| link(&root, &programs).ok());
+        (data.unwrap_or(root), programs)
+    }
+
+    fn is_ascii(path: &Path) -> bool {
+        path.to_str().is_some_and(str::is_ascii)
+    }
+
+    fn wide(text: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
+        text.as_ref().encode_wide().chain([0]).collect()
+    }
+
+    /// Krótka nazwa tego samego folderu, na przykład `UYTKOW~1`.
+    fn short_name(folder: &Path) -> Option<PathBuf> {
+        let long = wide(folder);
+        let mut short = [0; 1024];
+        let length =
+            unsafe { GetShortPathNameW(long.as_ptr(), short.as_mut_ptr(), short.len() as u32) };
+        let short = short.get(..length as usize).filter(|_| length > 0)?;
+        Some(PathBuf::from(OsString::from_wide(short))).filter(|short| is_ascii(short))
+    }
+
+    /// Czy strona kodowa systemu ma wszystkie litery tej ścieżki.
+    pub fn is_known(path: &Path) -> bool {
+        if unsafe { GetACP() } == CP_UTF8 {
+            return true;
+        }
+        let text = wide(path);
+        let mut replaced = 0;
+        let length = unsafe {
+            WideCharToMultiByte(
+                CP_ACP,
+                WC_NO_BEST_FIT_CHARS,
+                text.as_ptr(),
+                text.len() as i32,
+                ptr::null_mut(),
+                0,
+                ptr::null(),
+                &mut replaced,
+            )
+        };
+        length > 0 && replaced == 0
+    }
+
+    /// Java sama zamienia krótkie nazwy i połączenia na pełną ścieżkę, zanim wczyta biblioteki,
+    /// więc musi naprawdę leżeć gdzie indziej. Nazwa jest losowa i zapisana w danych, bo folder
+    /// `common` jest wspólny i ktoś inny mógłby podstawić tam własne pliki.
+    pub fn programs(root: &Path, common: &Path) -> io::Result<PathBuf> {
+        let note = root.join("java-folder.txt");
+        let saved = fs::read_to_string(&note).map(PathBuf::from);
+        if let Ok(saved) = saved
+            && saved.parent() == Some(common)
+            && saved.is_dir()
+        {
+            return Ok(saved);
+        }
+        let number = RandomState::new().build_hasher().finish();
+        let folder = common.join(format!("{}-{number:016x}", super::DIR_NAME));
+        create_private(&folder)?;
+        fs::write(&note, folder.as_os_str().as_encoded_bytes())?;
+        Ok(folder)
+    }
+
+    /// Nie udaje się, gdy folder już istnieje.
+    fn create_private(folder: &Path) -> io::Result<()> {
+        let (rules, name) = (wide(PRIVATE), wide(folder));
+        let mut security = SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: ptr::null_mut(),
+            bInheritHandle: 0,
+        };
+        unsafe {
+            if ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                rules.as_ptr(),
+                SDDL_REVISION_1,
+                &mut security.lpSecurityDescriptor,
+                ptr::null_mut(),
+            ) == 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+            let created = CreateDirectoryW(name.as_ptr(), &security);
+            let error = io::Error::last_os_error();
+            LocalFree(security.lpSecurityDescriptor);
+            if created == 0 { Err(error) } else { Ok(()) }
+        }
+    }
+
+    pub fn link(root: &Path, programs: &Path) -> io::Result<PathBuf> {
+        let link = programs.join("data");
+        if fs::symlink_metadata(&link).is_err() {
+            crate::accounts::create_link(root, &link)?;
+        }
+        Ok(link)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     #[cfg(windows)]
-    fn simple_link_leads_to_the_same_folder() {
+    fn java_gets_its_own_simple_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("Użytkownik Łukasz");
+        let root = dir.path().join("Użytkownik 日本");
         let common = dir.path().join("common");
-        fs::create_dir_all(&folder).unwrap();
+        fs::create_dir_all(&root).unwrap();
         fs::create_dir_all(&common).unwrap();
-        let link = simple_link(&folder, &common).unwrap();
-        fs::write(link.join("plik"), "x").unwrap();
-        assert!(folder.join("plik").exists());
-        assert_eq!(simple_link(&folder, &common).unwrap(), link);
+        assert!(simple::is_known(&common));
 
-        // Cudzy folder pod tą nazwą nie może udawać danych launchera.
-        fs::remove_dir(&link).unwrap();
-        fs::create_dir(&link).unwrap();
-        assert!(simple_link(&folder, &common).is_err());
+        let programs = simple::programs(&root, &common).unwrap();
+        assert_eq!(simple::programs(&root, &common).unwrap(), programs);
+        fs::create_dir_all(programs.join("java/x")).unwrap();
+        fs::write(programs.join("java/x/plik"), "x").unwrap();
+
+        let link = simple::link(&root, &programs).unwrap();
+        assert_eq!(simple::link(&root, &programs).unwrap(), link);
+        fs::write(link.join("plik"), "x").unwrap();
+        assert!(root.join("plik").exists());
+    }
+
+    #[test]
+    fn only_java_and_its_libraries_live_apart() {
+        let mut paths = Paths::at(tempfile::tempdir().unwrap().path().to_owned()).unwrap();
+        paths.programs = PathBuf::from("/java");
+        assert!(paths.inside("java/x/bin").unwrap().starts_with("/java"));
+        assert!(paths.natives("26.2").starts_with("/java"));
+        for file in ["libraries/a.jar", "javafx/a.jar"] {
+            assert!(paths.inside(file).unwrap().starts_with(paths.root()));
+        }
     }
 
     #[test]

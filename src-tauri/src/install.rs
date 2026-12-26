@@ -402,6 +402,7 @@ impl Installer {
             .map(|record| record.java.folder)
             .filter(|folder| !others.java.contains(folder));
         Ok(Removal {
+            natives: self.paths.natives(id),
             paths: self.paths.clone(),
             files: self.known(id),
             keep: others.files,
@@ -655,6 +656,7 @@ struct Removal {
     keep: HashSet<String>,
     java: Option<PathBuf>,
     keep_java: HashSet<String>,
+    natives: PathBuf,
     folder: PathBuf,
 }
 
@@ -673,6 +675,8 @@ impl Removal {
             remove_folder(java)?;
         }
         sweep_java(&self.paths, &self.keep_java);
+        // Na Windowsie mogą leżeć poza folderem wersji.
+        remove_folder(&self.natives)?;
         remove_folder(&self.folder)
     }
 }
@@ -680,8 +684,7 @@ impl Removal {
 /// Kasuje Javy, z których nie korzysta żadna wersja, także po przerwanej naprawie. Plik, który
 /// trzyma inny program, zniknie następnym razem.
 fn sweep_java(paths: &Paths, keep: &HashSet<String>) {
-    let folder = paths.root().join("java");
-    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+    for entry in fs::read_dir(paths.java()).into_iter().flatten().flatten() {
         let name = format!("java/{}", entry.file_name().to_string_lossy());
         if !keep.contains(&name)
             && let Err(error) = remove_folder(&entry.path())
