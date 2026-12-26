@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.svg" alt="Whispy Client logo" width="160">
+
 # Whispy Client
 
 **A fast and lightweight Minecraft client**

@@ -1,6 +1,12 @@
+<div align="center">
+
+<img src="docs/logo.svg" alt="Logo Whispy Client" width="160">
+
 # Whispy Client
 
 [English](README.md)
+
+</div>
 
 Lekki, nieoficjalny launcher do Minecraft: Java Edition.
 
@@ -162,7 +168,7 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 whispy-client
 ## Narzędzia deweloperskie
 
 - `npm run dev` i strona `/dev/browser.html`: podgląd interfejsu w przeglądarce. `?lang=pl` przełącza na polski.
-- `python3 dev/ikona.py`: rysuje wszystkie ikony programu z małej chmurki ASCII (potrzebny pakiet `python3-pil`).
+- `python3 dev/ikona.py`: rysuje wszystkie ikony programu z `docs/logo.svg` (potrzebny pakiet `python3-pil`).
 - `cargo tauri dev --config '{"build":{"devUrl":"http://127.0.0.1:1420/dev/fps.html"}}'`: pomiar płynności w prawdziwym oknie.
 - `python3 dev/pomiar-ram.py $(pgrep -x whispy-client)`: pamięć (PSS) i procesor launchera razem z procesami WebKit.
 - `python3 dev/pomiar-klatki.py <id okna> 3`: ile razy na sekundę zmienia się obraz okna. Id podaje `wmctrl -l`.

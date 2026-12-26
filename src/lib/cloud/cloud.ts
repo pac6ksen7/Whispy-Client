@@ -3,7 +3,7 @@
 export const COLUMNS = 50;
 export const ROWS = 16;
 
-/** Mała wersja na pasek tytułu. Z niej powstaje też ikona programu (`dev/ikona.py`). */
+/** Mała wersja na pasek tytułu. */
 export const LOGO = ['   .--.    ', '.-(    )   ', '(       ). ', '(_________)'];
 
 /** Znaki od najciemniejszego do najjaśniejszego. */

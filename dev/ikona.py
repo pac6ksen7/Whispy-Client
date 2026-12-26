@@ -1,39 +1,47 @@
 #!/usr/bin/env python3
-"""Rysuje ikony programu z małej chmurki ASCII (`LOGO` w src/lib/cloud/cloud.ts).
+"""Rysuje ikony programu z logo (docs/logo.svg).
 Uruchomienie z folderu projektu: python3 dev/ikona.py"""
 import re
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw
 
-FONT = "src/assets/fonts/monocraft-latin-400-normal.woff2"
 ICONS = Path("src-tauri/icons")
-source = Path("src/lib/cloud/cloud.ts").read_text(encoding="utf-8")
-rows = re.findall(r"'([^']*)'", re.search(r"LOGO = \[(.*?)\]", source, re.S)[1])
+CANVAS = 1024
+# Bok jednego kwadratu, z których zbudowane jest logo.
+BLOCK = 64
 
-# Przy 9 px jeden piksel czcionki to dokładnie jeden piksel obrazu, więc wygładzanie jest zbędne.
-art = Image.new("1", (len(rows[0]) * 6 + 4, len(rows) * 9 + 4))
-draw = ImageDraw.Draw(art)
-font = ImageFont.truetype(FONT, 9)
-for index, row in enumerate(rows):
-    draw.text((2, index * 9 + 2), row, fill=1, font=font)
-art = art.crop(art.getbbox()).convert("L")
+source = Path("docs/logo.svg").read_text(encoding="utf-8")
+shapes = []
+for color, path in re.findall(r'<path fill="(#\w+)"[^>]* d="([^"]+)"', source)[1:]:
+    numbers = [int(number) for number in re.findall(r"\d+", path)]
+    shapes.append((color, list(zip(numbers[::2], numbers[1::2]))))
+left, top = (min(point[axis] for _, points in shapes for point in points) for axis in (0, 1))
 
 
 def icon(size: int) -> Image.Image:
-    """W małych ikonach linie są grubsze, inaczej zginęłyby przy zmniejszaniu."""
-    padded = Image.new("L", (art.width + 4, art.width + 4))
-    padded.paste(art, (2, (padded.height - art.height) // 2))
-    if size <= 128:
-        padded = padded.filter(ImageFilter.MaxFilter(3))
-    # Duże ikony mają równe piksele, mniejsze lekko zmniejszamy, żeby wypełniały całe pole.
-    scale = size // padded.width if size >= 512 else -(-size // padded.width)
-    large = padded.resize((padded.width * scale,) * 2, Image.Resampling.NEAREST)
-    if large.width > size:
-        large = large.resize((size, size), Image.Resampling.BOX)
-    result = Image.new("RGBA", (size, size), (0, 0, 0, 255))
-    result.paste(large.convert("RGBA"), ((size - large.width) // 2,) * 2)
-    return result
+    """Krawędzie trafiają w pełne piksele, więc także małe ikony są ostre."""
+    # Rozmiary, w których kwadrat nie ma pełnej liczby pikseli, powstają z większego obrazu.
+    large = size if size % (CANVAS // BLOCK) == 0 else size * 8
+    scale = large / CANVAS
+    start = [int(edge * scale) for edge in (left, top)]
+    result = Image.new("RGBA", (large, large), (0, 0, 0, 255))
+    draw = ImageDraw.Draw(result)
+    for color, points in shapes:
+        # Kwadraty rysowane osobno, bo wielokąt w Pillow obejmuje też swoją prawą i dolną krawędź.
+        for y in range(top, CANVAS, BLOCK):
+            for x in range(left, CANVAS, BLOCK):
+                if inside(points, x + BLOCK / 2, y + BLOCK / 2):
+                    corner = [start[0] + (x - left) * scale, start[1] + (y - top) * scale]
+                    side = BLOCK * scale - 1
+                    draw.rectangle((*corner, corner[0] + side, corner[1] + side), color)
+    return result if large == size else result.resize((size, size), Image.Resampling.BOX)
+
+
+def inside(points: list[tuple[int, int]], x: float, y: float) -> bool:
+    """Ile pionowych krawędzi leży na prawo od punktu: nieparzysta liczba oznacza środek."""
+    edges = zip(points, points[1:] + points[:1])
+    return sum(a[0] == b[0] > x and min(a[1], b[1]) < y < max(a[1], b[1]) for a, b in edges) % 2 == 1
 
 
 icon(1024).save(ICONS / "icon.png")

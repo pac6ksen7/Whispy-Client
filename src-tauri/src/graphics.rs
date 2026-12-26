@@ -217,7 +217,9 @@ fn engine_version() -> String {
 mod tests {
     use super::*;
 
+    /// Obejścia są tylko na Linuksie, więc gdzie indziej nieudanych startów nikt nie liczy.
     #[test]
+    #[cfg(target_os = "linux")]
     fn first_start_has_no_workaround() {
         let saved = Saved::default().next_start("a");
         assert_eq!(saved.mode, GraphicsMode::Auto);
@@ -225,6 +227,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "linux")]
     fn two_failed_starts_enable_next_workaround() {
         let saved = Saved::default().next_start("a").next_start("a");
         assert_eq!(saved.mode, GraphicsMode::Auto);
