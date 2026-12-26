@@ -3,12 +3,14 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::accounts::{self, Player};
+use crate::accounts;
 use crate::error::{AppError, Result};
 use crate::fabric;
+use crate::game::ready_path;
 use crate::java;
 use crate::mojang::{Argument, Version};
 use crate::paths::{Paths, write_atomic};
@@ -18,6 +20,8 @@ use crate::versions;
 /// Wszystko, czego potrzebuje proces pilnujący gry.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Launch {
+    /// Odróżnia pliki tej gry od plików innych, które działają w tym samym czasie.
+    pub id: String,
     /// Program, który otworzy się po grze.
     pub launcher: PathBuf,
     pub version: String,
@@ -74,23 +78,23 @@ pub fn prepare(
     let launcher = std::env::current_exe()
         .map_err(|error| AppError::file(Path::new("whispy-client"), error))?;
     let launcher = without_deleted(launcher);
+    let run = new_id();
     Ok(Launch {
         launcher,
         version: id.clone(),
         program: program(&installed.java),
-        args: arguments(
-            paths,
-            &game,
-            installed,
-            &mods,
-            memory,
-            tuning,
-            &accounts::player(paths),
-        )?,
+        args: arguments(paths, &game, installed, &mods, memory, tuning, &run)?,
+        id: run,
         folder: game,
         mods: names,
         after: settings.after_launch,
     })
+}
+
+/// Numer procesu by nie wystarczył, bo we Flatpaku każde uruchomienie liczy je od nowa.
+fn new_id() -> String {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    format!("{:x}", since.unwrap_or_default().as_nanos())
 }
 
 /// Po aktualizacji pakietu przy otwartym launcherze Linux dopisuje do ścieżki „ (deleted)”,
@@ -114,11 +118,16 @@ fn program(folder: &Path) -> PathBuf {
 fn start_mod(paths: &Paths, version: &str) -> Result<PathBuf> {
     let (name, bytes) = versions::start_mod(version);
     let path = paths.run().join(name);
-    if fs::read(&path).is_ok_and(|current| current == bytes) {
-        return Ok(path);
-    }
-    write_atomic(&path, bytes)?;
+    write_changed(&path, bytes)?;
     Ok(path)
+}
+
+/// Z tego samego pliku może właśnie korzystać inna gra, więc zapis tylko wtedy, gdy jest po co.
+fn write_changed(path: &Path, bytes: &[u8]) -> Result<()> {
+    if fs::read(path).is_ok_and(|current| current == bytes) {
+        return Ok(());
+    }
+    write_atomic(path, bytes)
 }
 
 /// Ile modów wczyta gra: podstawowe, `whispy-start` i własne.
@@ -141,7 +150,7 @@ fn arguments(
     mods: &[PathBuf],
     memory_gb: u32,
     tuning: Vec<String>,
-    player: &Player,
+    run: &str,
 ) -> Result<Vec<String>> {
     let Installed {
         id,
@@ -153,6 +162,7 @@ fn arguments(
     let natives = text(&paths.natives(id))?;
     let assets = text(&paths.assets())?;
     let classpath = join(&classpath(paths, installed)?)?;
+    let player = accounts::player(paths);
     let values = HashMap::from([
         ("auth_player_name", player.name.as_str()),
         ("auth_uuid", player.uuid.as_str()),
@@ -182,7 +192,7 @@ fn arguments(
     args.extend(tuning);
     if let Some(log) = version.logging.as_ref().and_then(|log| log.client.as_ref()) {
         let config = paths.assets().join("log_configs").join(&log.file.id);
-        let config = text(&quiet_log(paths, &config)?)?;
+        let config = text(&quiet_log(paths, id, &config)?)?;
         args.push(fill(
             &log.argument,
             &HashMap::from([("path", config.as_str())]),
@@ -192,7 +202,7 @@ fn arguments(
     // własnego okna z błędem, tylko kończy grę, a błąd pokazuje launcher.
     args.push("-Djava.awt.headless=true".to_owned());
     args.push(format!("-Dfabric.addMods={}", join(mods)?));
-    args.push(format!("-Dwhispy.ready={}", text(&ready_path(paths))?));
+    args.push(format!("-Dwhispy.ready={}", text(&ready_path(paths, run))?));
     let verified = accounts::verified_path(paths);
     args.push(format!("-Dwhispy.verified={}", text(&verified)?));
     args.extend(filled(&version.arguments.jvm)?);
@@ -204,17 +214,12 @@ fn arguments(
 
 /// Ustawienia dziennika od Mojang bez drugiej kopii każdego wpisu na standardowym wyjściu.
 /// Gra i tak zapisuje wszystko w `logs/latest.log`.
-fn quiet_log(paths: &Paths, original: &Path) -> Result<PathBuf> {
+fn quiet_log(paths: &Paths, id: &str, original: &Path) -> Result<PathBuf> {
     const COPY: &str = r#"<AppenderRef ref="SysOut"/>"#;
     let text = fs::read_to_string(original).map_err(|error| AppError::file(original, error))?;
-    let path = paths.run().join("log4j2.xml");
-    write_atomic(&path, text.replace(COPY, "").as_bytes())?;
+    let path = paths.run().join(format!("log4j2-{id}.xml"));
+    write_changed(&path, text.replace(COPY, "").as_bytes())?;
     Ok(path)
-}
-
-/// Powstaje, gdy gra się wczyta.
-pub fn ready_path(paths: &Paths) -> PathBuf {
-    paths.run().join("ready")
 }
 
 /// Fabric i Mojang dostarczają niektóre biblioteki w różnych wydaniach. Gra z oboma się nie

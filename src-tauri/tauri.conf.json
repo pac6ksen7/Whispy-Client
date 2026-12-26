@@ -19,7 +19,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "rpm", "nsis"],
+    "targets": ["nsis"],
     "category": "Game",
     "shortDescription": "Lekki launcher do Minecraft: Java Edition",
     "longDescription": "Whispy Client to lekki, nieoficjalny launcher do Minecraft: Java Edition. Nie jest powiązany z Mojang ani Microsoft. Do gry potrzebny jest kupiony Minecraft.",

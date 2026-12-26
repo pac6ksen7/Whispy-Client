@@ -207,9 +207,17 @@ impl Graphics {
 
 fn engine_version() -> String {
     let webview = tauri::webview_version().unwrap_or_else(|_| "?".to_owned());
-    match fs::read_to_string("/sys/module/nvidia/version") {
-        Ok(driver) => format!("webview {webview}, nvidia {}", driver.trim()),
-        Err(_) => format!("webview {webview}"),
+    // Flatpak zasłania pierwszy z tych plików. W drugim wersja jest w środku pierwszego wiersza.
+    let driver = fs::read_to_string("/sys/module/nvidia/version")
+        .or_else(|_| fs::read_to_string("/proc/driver/nvidia/version"));
+    let is_version = |word: &&str| word.starts_with(|letter: char| letter.is_ascii_digit());
+    match driver
+        .unwrap_or_default()
+        .split_whitespace()
+        .find(is_version)
+    {
+        Some(driver) => format!("webview {webview}, nvidia {driver}"),
+        None => format!("webview {webview}"),
     }
 }
 

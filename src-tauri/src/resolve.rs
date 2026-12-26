@@ -39,7 +39,7 @@ pub struct Picked {
 #[derive(Default)]
 pub struct Selection {
     pub picked: Vec<Picked>,
-    /// Potrzebne mody, dla których nie ma pasującego wydania.
+    /// Mody z `roots`, dla których nie ma pasującego wydania.
     pub missing: Vec<String>,
 }
 
@@ -189,7 +189,11 @@ pub async fn select<F: Future<Output = Result<Loaded>>>(
                 version,
                 loaded,
             }),
-            None => selection.missing.push(found.project.title),
+            // Autorzy podają też biblioteki potrzebne tylko poza Fabric. Takich braków nikt nie odczuje.
+            None if roots.contains(&found.project.id) => {
+                selection.missing.push(found.project.title);
+            }
+            None => tracing::info!("bez biblioteki {}", found.project.title),
         }
     }
     Ok(selection)

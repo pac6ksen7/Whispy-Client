@@ -557,7 +557,7 @@ impl Mods {
         let found: Vec<Found> = found;
         let selection = resolve::select(found, &roots, &setting, load).await?;
         for title in &selection.missing {
-            tracing::warn!("{}: brak wydania wymaganego moda {title}", state.id);
+            tracing::warn!("{}: brak pasującego wydania moda {title}", state.id);
         }
 
         let mut changed = false;

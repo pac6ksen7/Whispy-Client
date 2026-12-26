@@ -26,7 +26,9 @@ pub struct Paths {
 impl Paths {
     pub fn resolve() -> Result<Self> {
         // Na Windowsie to %APPDATA% (Roaming), na Linuxie $XDG_DATA_HOME lub ~/.local/share.
-        let base = dirs::data_dir().ok_or(AppError::NoDataDir)?;
+        let base = shared_data_dir()
+            .or_else(dirs::data_dir)
+            .ok_or(AppError::NoDataDir)?;
         let root = base.join(DIR_NAME);
         fs::create_dir_all(&root).map_err(|error| AppError::file(&root, error))?;
         #[cfg(windows)]
@@ -123,6 +125,24 @@ impl Paths {
     pub fn graphics(&self) -> PathBuf {
         self.root.join("graphics.json")
     }
+}
+
+/// We Flatpaku `$XDG_DATA_HOME` prowadzi do osobnego folderu paczki. Launcher ma jednak dostęp do
+/// swojego zwykłego folderu, więc profile z wersji 0.1.0 są na miejscu. Bez tego dostępu dane
+/// w tym folderze zniknęłyby po zamknięciu programu.
+#[cfg(target_os = "linux")]
+fn shared_data_dir() -> Option<PathBuf> {
+    std::env::var_os("FLATPAK_ID")?;
+    let base = std::env::var_os("HOST_XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| Some(dirs::home_dir()?.join(".local/share")))?;
+    base.join(DIR_NAME).is_dir().then_some(base)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn shared_data_dir() -> Option<PathBuf> {
+    None
 }
 
 /// Dokleja ścieżkę z sieci. Odrzuca wszystko, co mogłoby wskazać miejsce poza `root`.

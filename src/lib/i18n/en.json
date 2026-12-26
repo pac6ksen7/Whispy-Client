@@ -14,6 +14,7 @@
   "play.resume": "Resume",
   "play.ready": "Ready to play.",
   "play.starting": "Starting the game…",
+  "play.counting": "Starting the game… {seconds} s",
   "play.running": "The game is running.",
   "play.none": "Also downloads Java, Fabric and the base mods.",
   "play.partial": "Download interrupted. It will continue from here.",

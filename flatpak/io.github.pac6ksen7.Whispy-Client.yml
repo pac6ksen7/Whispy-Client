@@ -1,0 +1,51 @@
+# Paczka z gotowego programu. Buduje ją `npm run flatpak`, najpierw potrzebne jest `cargo tauri build`.
+id: io.github.pac6ksen7.Whispy-Client
+branch: stable
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: whispy-client
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  # Minecraft używa X11 także wtedy, gdy pulpit działa na Waylandzie.
+  - --socket=x11
+  - --socket=pulseaudio
+  - --device=dri
+  # Ten sam folder, którego używały pakiety .deb i .rpm. Reszty plików użytkownika paczka nie widzi.
+  - --filesystem=xdg-data/whispy-client:create
+  # Mody i kopie przeciągane na okno.
+  - --filesystem=xdg-download:ro
+  # Drugie uruchomienie przywołuje otwarte okno.
+  - --own-name=pl.whispy.client.SingleInstance
+
+build-options:
+  no-debuginfo: true
+  strip: false
+
+modules:
+  - name: whispy-client
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 -t /app/bin whispy-client whispy-game
+      - install -Dm644 -t /app/share/applications $FLATPAK_ID.desktop
+      - install -Dm644 -t /app/share/metainfo $FLATPAK_ID.metainfo.xml
+      - install -Dm644 128.png /app/share/icons/hicolor/128x128/apps/$FLATPAK_ID.png
+      - install -Dm644 256.png /app/share/icons/hicolor/256x256/apps/$FLATPAK_ID.png
+    sources:
+      - type: file
+        path: ../src-tauri/target/release/whispy-client
+      - type: file
+        path: ../src-tauri/target/release/whispy-game
+      - type: file
+        path: io.github.pac6ksen7.Whispy-Client.desktop
+      - type: file
+        path: io.github.pac6ksen7.Whispy-Client.metainfo.xml
+      - type: file
+        path: ../src-tauri/icons/128x128.png
+        dest-filename: 128.png
+      - type: file
+        path: ../src-tauri/icons/128x128@2x.png
+        dest-filename: 256.png

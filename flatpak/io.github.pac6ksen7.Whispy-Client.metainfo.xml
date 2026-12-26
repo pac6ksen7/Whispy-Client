@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.pac6ksen7.Whispy-Client</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>Whispy Client</name>
+  <summary>A fast and lightweight Minecraft client</summary>
+  <summary xml:lang="pl">Szybki i lekki launcher do Minecrafta</summary>
+  <developer id="io.github.pac6ksen7">
+    <name>pac6ksen7</name>
+  </developer>
+  <description>
+    <p>An unofficial launcher for Minecraft: Java Edition. It sets up the game with Fabric and Sodium, and closes itself while you play. You need a purchased copy of the game.</p>
+    <p>Whispy Client is not affiliated with Mojang or Microsoft.</p>
+    <p xml:lang="pl">Nieoficjalny launcher do Minecraft: Java Edition. Przygotowuje grę z Fabric i Sodium, a w trakcie grania sam się zamyka. Do gry potrzebny jest kupiony Minecraft.</p>
+    <p xml:lang="pl">Whispy Client nie jest powiązany z Mojang ani Microsoft.</p>
+  </description>
+  <launchable type="desktop-id">io.github.pac6ksen7.Whispy-Client.desktop</launchable>
+  <url type="homepage">https://github.com/pac6ksen7/Whispy-Client</url>
+  <url type="bugtracker">https://github.com/pac6ksen7/Whispy-Client/issues</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">mild</content_attribute>
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="0.2.0" date="2026-12-26"/>
+    <release version="0.1.0" date="2026-12-26"/>
+  </releases>
+</component>

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, Result};
 use crate::graphics;
-use crate::launch::{Launch, ready_path};
+use crate::launch::Launch;
 use crate::logging;
 use crate::paths::{Paths, write_atomic};
 use crate::settings::AfterLaunch;
@@ -54,7 +54,8 @@ enum Cause {
 }
 
 /// Trwa przez całą grę oraz przez instalację, naprawę i usuwanie wersji, więc nigdy nie dzieje
-/// się to jednocześnie. System zwalnia ją sam, także po zabiciu procesu.
+/// się to jednocześnie. Gry dzielą ją między sobą, a zmiany potrzebują jej na wyłączność.
+/// System zwalnia ją sam, także po zabiciu procesu.
 #[derive(Debug)]
 pub struct GameLock(File);
 
@@ -77,6 +78,24 @@ impl GameLock {
             .map_err(|error| AppError::file(&path, error))
     }
 
+    /// Blokada gry. Uda się też wtedy, gdy działają już inne.
+    pub fn share(paths: &Paths) -> Result<Self> {
+        const ATTEMPTS: u32 = 20;
+        let file = Self::file(paths)?;
+        for _ in 0..ATTEMPTS {
+            match file.try_lock_shared() {
+                Ok(()) => return Ok(Self(file)),
+                // Ktoś mógł właśnie sprawdzać, czy działa jakaś gra. Trwa to krótką chwilę.
+                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+                Err(TryLockError::Error(error)) => {
+                    return Err(AppError::file(&paths.run(), error));
+                }
+            }
+        }
+        Err(AppError::Busy)
+    }
+
+    /// Blokada na czas zmian w plikach. Nie uda się, dopóki działa choć jedna gra.
     pub fn acquire(paths: &Paths) -> Result<Self> {
         let file = Self::file(paths)?;
         match file.try_lock() {
@@ -124,16 +143,67 @@ fn remove(path: &Path) -> Result<()> {
     }
 }
 
-/// Czeka, aż gra się skończy. Blokuje wątek.
-pub fn wait_until_ended(paths: &Paths) -> Result<()> {
-    GameLock::file(paths)?
-        .lock_shared()
-        .map_err(|error| AppError::file(&paths.run(), error))
+/// Co launcher wie o uruchomionych grach.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Games {
+    /// Działa co najmniej jedna.
+    running: bool,
+    crash: Option<Crash>,
+}
+
+impl Games {
+    pub fn now(paths: &Paths) -> Self {
+        // Pilnujący zapisuje awarię, zanim zwolni blokadę, więc w tej kolejności nic nie umknie.
+        let running = matches!(GameLock::hold(paths), Err(AppError::GameRunning));
+        Self {
+            running,
+            crash: crash(paths),
+        }
+    }
+}
+
+/// Czeka, aż stan gier będzie inny niż `known`.
+pub async fn changed(paths: &Paths, known: &Games) -> Games {
+    loop {
+        let games = Games::now(paths);
+        if games != *known {
+            return games;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+}
+
+/// Powstaje, gdy gra się wczyta. Każda uruchomiona gra ma własny plik.
+pub fn ready_path(paths: &Paths, id: &str) -> PathBuf {
+    paths.run().join(format!("{id}.ready"))
+}
+
+/// To, co gra i Java wypisują, zanim same otworzą swój dziennik.
+fn output_path(paths: &Paths, id: &str) -> PathBuf {
+    paths.logs().join(format!("game-{id}.log"))
+}
+
+/// Usuwa pliki gier, których pilnowanie przerwało wyłączenie komputera. Żadna nie może działać.
+pub fn clean(paths: &Paths) {
+    let is_left = |name: &str| {
+        name.ends_with(".ready")
+            || (name.starts_with("game-") && name.ends_with(".log"))
+            // Tak nazywały się w wersji 0.1.0.
+            || matches!(name, "ready" | "game.log" | "log4j2.xml")
+    };
+    for folder in [paths.run(), paths.logs()] {
+        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+            if entry.file_name().to_str().is_some_and(is_left)
+                && let Err(error) = remove(&entry.path())
+            {
+                tracing::warn!("{error}");
+            }
+        }
+    }
 }
 
 /// Uruchamia proces pilnujący, a on uruchamia grę.
 pub fn start(paths: &Paths, launch: &Launch) -> Result<Child> {
-    remove(&ready_path(paths))?;
     forget_crash(paths)?;
     let watcher = launch.launcher.with_file_name(WATCHER);
     let (program, argument) = if watcher.exists() {
@@ -159,8 +229,8 @@ pub fn start(paths: &Paths, launch: &Launch) -> Result<Child> {
 }
 
 /// Czeka, aż gra się wczyta. Zwraca `false`, gdy skończyła się wcześniej.
-pub async fn until_ready(paths: &Paths, watcher: &mut Child) -> Result<bool> {
-    let ready = ready_path(paths);
+pub async fn until_ready(paths: &Paths, launch: &Launch, watcher: &mut Child) -> Result<bool> {
+    let ready = ready_path(paths, &launch.id);
     let deadline = tokio::time::Instant::now() + READY_TIMEOUT;
     while tokio::time::Instant::now() < deadline {
         if ready.exists() {
@@ -207,7 +277,7 @@ pub fn watch() -> Result<()> {
     #[cfg(unix)]
     finish_before_stopping();
     let launch: Launch = serde_json::from_reader(std::io::stdin().lock())?;
-    let lock = GameLock::acquire(&paths)?;
+    let lock = GameLock::share(&paths)?;
 
     let crash = play(&paths, &launch, &lock);
     if let Some(crash) = &crash {
@@ -219,9 +289,14 @@ pub fn watch() -> Result<()> {
             tracing::error!("nie zapisano awarii: {error}");
         }
     }
+    if let Err(error) = remove(&ready_path(&paths, &launch.id)) {
+        tracing::warn!("{error}");
+    }
     drop(lock);
 
-    let reopen = crash.is_some() || launch.after == AfterLaunch::Hide;
+    // Launcher nie wyskakuje w trakcie innej gry. Wróci po ostatniej.
+    let last = GameLock::acquire(&paths).is_ok();
+    let reopen = crash.is_some() || (last && launch.after == AfterLaunch::Hide);
     if reopen && !STOPPED.load(Ordering::Relaxed) {
         let mut command = Command::new(&launch.launcher);
         detach(&mut command);
@@ -233,7 +308,7 @@ pub fn watch() -> Result<()> {
 }
 
 fn play(paths: &Paths, launch: &Launch, lock: &GameLock) -> Option<Crash> {
-    let output = paths.logs().join("game.log");
+    let output = output_path(paths, &launch.id);
     let kills = out_of_memory_kills();
     let run = || {
         let output = File::create(&output)?;
@@ -260,7 +335,8 @@ fn play(paths: &Paths, launch: &Launch, lock: &GameLock) -> Option<Crash> {
     };
     let seconds = started.elapsed().unwrap_or_default().as_secs();
     tracing::info!("gra {} zakończona po {seconds} s: {status}", launch.version);
-    let evidence = Evidence::collect(&launch.folder, id, started);
+    let said = tail(&output).unwrap_or_default();
+    let evidence = Evidence::collect(&launch.folder, id, started, &said);
     // Argument w rodzaju `-version` kończy Javę bez błędu, zanim gra się włączy.
     let not_started = status.success() && evidence.is_empty() && evidence.log.is_none();
     let crash = !evidence.is_empty() || not_started || !(status.success() || was_stopped(status));
@@ -325,15 +401,18 @@ struct Evidence {
 }
 
 impl Evidence {
-    fn collect(folder: &Path, id: u32, started: SystemTime) -> Self {
+    /// `said` to, co gra wypisała. Podaje tam nazwę swojego raportu, a w tym samym folderze
+    /// mógł leżeć też raport drugiej gry.
+    fn collect(folder: &Path, id: u32, started: SystemTime, said: &str) -> Self {
         let fresh = |path: &PathBuf| {
             let modified = fs::metadata(path).and_then(|metadata| metadata.modified());
             modified.is_ok_and(|modified| modified >= started)
         };
         let reports = fs::read_dir(folder.join("crash-reports"));
         let reports = reports.into_iter().flatten().flatten();
+        let own = reports.filter(|entry| said.contains(&*entry.file_name().to_string_lossy()));
         Self {
-            crash_report: reports.map(|entry| entry.path()).filter(fresh).max(),
+            crash_report: own.map(|entry| entry.path()).filter(fresh).max(),
             java_error: Some(folder.join(format!("hs_err_pid{id}.log"))).filter(fresh),
             log: Some(folder.join("logs").join("latest.log")).filter(fresh),
         }
@@ -596,6 +675,7 @@ mod tests {
         /// Zamiast gry działa skrypt powłoki.
         fn launch(&self, script: &str) -> Launch {
             Launch {
+                id: "1".into(),
                 launcher: PathBuf::new(),
                 version: "26.2".into(),
                 program: "/bin/sh".into(),
@@ -608,7 +688,7 @@ mod tests {
 
         fn play(&self, script: &str) -> Option<Cause> {
             let launch = self.launch(script);
-            let lock = GameLock::acquire(&self.paths).unwrap();
+            let lock = GameLock::share(&self.paths).unwrap();
             play(&self.paths, &launch, &lock).map(|crash| crash.cause)
         }
 
@@ -623,7 +703,7 @@ mod tests {
         assert_eq!(setup.play("echo ok > logs/latest.log"), None);
         assert_eq!(setup.play("kill -TERM $$"), None);
         assert_eq!(setup.play("exit 143"), None);
-        assert!(!setup.paths.logs().join("game.log").exists());
+        assert!(!output_path(&setup.paths, "1").exists());
         assert!(!report_path(&setup.paths).exists());
     }
 
@@ -634,7 +714,7 @@ mod tests {
         assert_eq!(setup.play(&format!("{mods}; exit 1")), Some(Cause::Mods));
         assert!(setup.report().contains("sodium.jar"));
         assert!(setup.report().contains("Some of your mods"));
-        assert!(!setup.paths.logs().join("game.log").exists());
+        assert!(!output_path(&setup.paths, "1").exists());
 
         // Java padła przed otwarciem dziennika, więc zostaje to, co wypisała.
         fs::remove_file(setup.folder.join("logs/latest.log")).unwrap();
@@ -656,11 +736,21 @@ mod tests {
     #[test]
     fn crash_report_counts_even_with_exit_code_zero() {
         let setup = Setup::new();
-        let script = "echo 'Failed to initialize GLFW' > crash-reports/crash-1-client.txt";
-        assert_eq!(setup.play(script), Some(Cause::Graphics));
+        let report = "echo 'Failed to initialize GLFW' > crash-reports/crash-1-client.txt";
+        let said = "echo \"#@!@# Game crashed! Crash report saved to: #@!@# $PWD/crash-reports/crash-1-client.txt\"";
+        let script = format!("{report}; {said}");
+        assert_eq!(setup.play(&script), Some(Cause::Graphics));
         // Stary raport nie robi awarii z następnej, udanej gry.
         std::thread::sleep(Duration::from_millis(20));
         assert_eq!(setup.play("echo x > logs/latest.log"), None);
+    }
+
+    /// Dwie gry z jednego profilu mają wspólny folder raportów.
+    #[test]
+    fn crash_of_another_game_is_not_ours() {
+        let setup = Setup::new();
+        let script = "echo x > crash-reports/crash-2-client.txt; echo x > logs/latest.log";
+        assert_eq!(setup.play(script), None);
     }
 
     #[test]
@@ -672,6 +762,7 @@ mod tests {
     fn missing_java_is_reported() {
         let setup = Setup::new();
         let launch = Launch {
+            id: "1".into(),
             launcher: PathBuf::new(),
             version: "26.2".into(),
             program: setup.folder.join("brak"),
@@ -680,7 +771,7 @@ mod tests {
             mods: Vec::new(),
             after: AfterLaunch::Keep,
         };
-        let lock = GameLock::acquire(&setup.paths).unwrap();
+        let lock = GameLock::share(&setup.paths).unwrap();
         assert!(play(&setup.paths, &launch, &lock).is_some());
         assert!(setup.report().contains("brak"));
     }
@@ -724,16 +815,68 @@ mod tests {
     }
 
     #[test]
-    fn only_one_game_at_a_time() {
+    fn many_games_run_at_once_but_never_during_changes() {
         let setup = Setup::new();
-        let lock = GameLock::acquire(&setup.paths).unwrap();
+        let is_running = || Games::now(&setup.paths).running;
+        let first = GameLock::share(&setup.paths).unwrap();
+        let second = GameLock::share(&setup.paths).unwrap();
+        drop(first);
+        assert!(is_running());
         assert!(matches!(
             GameLock::acquire(&setup.paths),
             Err(AppError::GameRunning)
         ));
-        drop(lock);
-        wait_until_ended(&setup.paths).unwrap();
-        assert!(GameLock::acquire(&setup.paths).is_ok());
+        drop(second);
+        assert!(!is_running());
+
+        let changes = GameLock::acquire(&setup.paths).unwrap();
+        assert!(matches!(GameLock::share(&setup.paths), Err(AppError::Busy)));
+        // Samo sprawdzenie stanu trwa chwilę i nie może przeszkodzić w starcie.
+        let waiting = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(120));
+            drop(changes);
+        });
+        assert!(GameLock::share(&setup.paths).is_ok());
+        waiting.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn crash_is_seen_while_another_game_runs() {
+        let setup = Setup::new();
+        let _other = GameLock::share(&setup.paths).unwrap();
+        let known = Games::now(&setup.paths);
+        assert!(known.running && known.crash.is_none());
+        let crash = Crash {
+            version: "26.2".into(),
+            cause: Cause::Mods,
+            details: Vec::new(),
+        };
+        let saved = serde_json::to_vec(&crash).unwrap();
+        write_atomic(&crash_path(&setup.paths), &saved).unwrap();
+        let games = changed(&setup.paths, &known).await;
+        assert!(games.running);
+        assert_eq!(games.crash, Some(crash));
+    }
+
+    #[test]
+    fn leftovers_of_games_are_removed() {
+        let setup = Setup::new();
+        let left = [
+            ready_path(&setup.paths, "1"),
+            output_path(&setup.paths, "1"),
+            setup.paths.run().join("ready"),
+        ];
+        let kept = [
+            report_path(&setup.paths),
+            setup.paths.logs().join("launcher.2026-12-26.log"),
+            setup.paths.run().join("whispy-start-26.2.jar"),
+        ];
+        for path in left.iter().chain(&kept) {
+            fs::write(path, "x").unwrap();
+        }
+        clean(&setup.paths);
+        assert!(left.iter().all(|path| !path.exists()));
+        assert!(kept.iter().all(|path| path.exists()));
     }
 
     #[cfg(unix)]
@@ -741,7 +884,7 @@ mod tests {
     fn game_keeps_the_lock_without_its_watcher() {
         use std::os::fd::AsRawFd;
         let setup = Setup::new();
-        let lock = GameLock::acquire(&setup.paths).unwrap();
+        let lock = GameLock::share(&setup.paths).unwrap();
         let launch = setup.launch("exec sleep 30");
         let output = File::create(setup.folder.join("game.log")).unwrap();
         let mut game = spawn(&launch, output, &lock).unwrap();
@@ -755,6 +898,7 @@ mod tests {
         ));
         game.kill().unwrap();
         game.wait().unwrap();
-        wait_until_ended(&setup.paths).unwrap();
+        // Test obok mógł właśnie uruchamiać program, który przez chwilę ma kopię tego pliku.
+        GameLock::file(&setup.paths).unwrap().lock().unwrap();
     }
 }

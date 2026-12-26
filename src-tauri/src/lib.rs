@@ -142,7 +142,7 @@ fn start(started: Instant) -> Result<()> {
             commands::restore_backup,
             commands::cancel_backup,
             commands::show_backup,
-            commands::game_ended,
+            commands::games_changed,
             commands::open_crash_report,
             commands::forget_crash,
         ])
@@ -168,6 +168,7 @@ async fn clean_up(app: AppHandle) {
     };
     let paths = app.state::<Paths>().inner().clone();
     let cleaned = disk::blocking(move || {
+        game::clean(&paths);
         backup::clean(&paths);
         Ok(())
     });

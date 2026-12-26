@@ -46,13 +46,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Najstarszy wspierany system. Program zbudowany na nowszym nie ruszyłby na starszych.
+          # Na starszym systemie flatpak-builder nie umie spakować programu dla obecnego środowiska
+          # GNOME, a program zbudowany na nowszym niż to środowisko by w nim nie ruszył.
           - name: Linux
-            os: ubuntu-22.04
-            bundles: deb,rpm
+            os: ubuntu-24.04
           - name: Windows
             os: windows-latest
-            bundles: nsis
     steps:
       - uses: actions/checkout@v7
         with:
@@ -68,7 +67,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev flatpak flatpak-builder appstream-compose elfutils
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -96,13 +95,15 @@ jobs:
         working-directory: src-tauri
       - run: cargo test --locked
         working-directory: src-tauri
-      - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles ${{ matrix.bundles }} -- --locked
+      # Na Windowsie powstaje od razu instalator, a na Linuksie sam program, który pakuje następny krok.
+      - run: npx --yes @tauri-apps/cli@2.13.1 build -- --locked
+      - if: runner.os == 'Linux'
+        run: npm run flatpak
       - uses: actions/upload-artifact@v7
         with:
           name: launcher-${{ matrix.name }}
           path: |
-            src-tauri/target/release/bundle/deb/*.deb
-            src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/flatpak/*.flatpak
             src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 

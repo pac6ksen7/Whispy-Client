@@ -20,6 +20,16 @@ abstract class TitleScreenMixin extends Screen {
     @Unique
     private static final Set<String> WHISPY_LOCKED =
             Set.of("menu.singleplayer", "menu.multiplayer", "menu.online", "menu.playdemo", "menu.resetdemo");
+    /** Tu kończy się logo gry. */
+    @Unique
+    private static final int WHISPY_TOP = 84;
+
+    /** Pierwszy przycisk menu, nad którym ma stanąć logowanie. */
+    @Unique
+    private AbstractWidget whispy$first;
+
+    @Unique
+    private AbstractWidget whispy$login;
 
     private TitleScreenMixin(Component title) {
         super(title);
@@ -38,8 +48,41 @@ abstract class TitleScreenMixin extends Screen {
                 if (Gate.closed()) widget.active = false;
             }
         }
+        whispy$first = null;
         if (first != null && Gate.needsButton()) {
-            addRenderableWidget(Gate.button(this, first.getX(), first.getY() - 24, first.getWidth()));
+            whispy$first = first;
+            whispy$login = addRenderableWidget(Gate.button(this, first.getX(), first.getY() - 24, first.getWidth()));
         }
+    }
+
+    /** Mod Menu przesuwa przyciski dopiero po {@code init}, więc miejsce jest znane chwilę później. */
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void whispy$place(CallbackInfo info) {
+        if (whispy$first == null) return;
+        int top = whispy$first.getY();
+        int down = Math.max(0, WHISPY_TOP + 24 - top);
+        int end = whispy$y("menu.options");
+        for (GuiEventListener child : children()) {
+            if (child instanceof AbstractWidget widget
+                    && widget != whispy$login
+                    && widget.getY() >= top
+                    && widget.getY() < end) {
+                widget.setY(Math.min(widget.getY() + down, end - 24));
+            }
+        }
+        whispy$login.setY(whispy$first.getY() - 24);
+        whispy$first = null;
+    }
+
+    @Unique
+    private int whispy$y(String key) {
+        for (GuiEventListener child : children()) {
+            if (child instanceof AbstractWidget widget
+                    && widget.getMessage().getContents() instanceof TranslatableContents text
+                    && text.getKey().equals(key)) {
+                return widget.getY();
+            }
+        }
+        return height;
     }
 }

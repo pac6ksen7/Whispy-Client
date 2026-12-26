@@ -715,6 +715,11 @@ fn chosen_file_gets_the_extension() {
     assert_eq!(with_extension(&at("a 1.2")), at("a 1.2.whispy"));
     fs::write(at("a.whispy"), "").unwrap();
     assert_eq!(with_extension(&at("a")), at("a (2).whispy"));
+    for shared in ["/run/user/1000/doc/ab12/a", "/run/flatpak/doc/ab12/a"] {
+        assert_eq!(with_extension(Path::new(shared)), Path::new(shared));
+    }
+    let drive = with_extension(Path::new("/run/media/doc/a"));
+    assert_eq!(drive, Path::new("/run/media/doc/a.whispy"));
 }
 
 fn patch(file: &Path, change: impl FnOnce(&mut Vec<u8>)) {

@@ -1,12 +1,13 @@
 {
   "name": "whispy-client",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "mod": "node dev/mod.mjs",
+    "flatpak": "node dev/flatpak.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run"
   },

@@ -359,7 +359,7 @@ impl ModInfo {
 
 /// To, co mody dostają od gry: wersja Minecrafta, Fabric Loadera i Javy.
 pub struct Platform {
-    pub versions: [(&'static str, Version); 3],
+    pub versions: [(&'static str, Version); 4],
 }
 
 impl Platform {
@@ -369,6 +369,8 @@ impl Platform {
                 ("minecraft", Version::new(game)),
                 ("fabricloader", Version::new(loader)),
                 ("java", Version::new(&java.to_string())),
+                // Fabric Loader ma tę bibliotekę w środku. Nowsze mają co najmniej takie wydanie.
+                ("mixinextras", Version::new("0.5.5")),
             ],
         }
     }
@@ -539,6 +541,9 @@ pub mod tests {
         .unwrap();
         let platform = Platform::new("26.2", "0.20.1", 25);
         assert_eq!(problems(&[&api, &accounts], &platform), []);
+        let fps = r#"{"id":"dynamic_fps","version":"3","depends":{"mixinextras":">=0.3.2"}}"#;
+        let fps = ModInfo::read(&jar(fps, &[])).unwrap();
+        assert_eq!(problems(&[&fps], &platform), []);
         assert_eq!(
             problems(&[&accounts], &platform),
             [Problem {

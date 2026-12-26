@@ -65,6 +65,9 @@ struct Record {
     size: u64,
     mods: Vec<BaseMod>,
     missing_mods: Vec<String>,
+    /// Lista modów podstawowych, z której wybrano `mods`. Wersja 0.1.0 jej nie zapisywała.
+    #[serde(default)]
+    base: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -149,7 +152,12 @@ impl Installer {
         self.running.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn begin(&self, id: &str) -> Result<Running<'_>> {
+    /// `lock` zajmuje blokadę gry: na wyłączność albo wspólnie z działającymi grami.
+    fn begin(
+        &self,
+        id: &str,
+        lock: impl FnOnce(&Paths) -> Result<Arc<GameLock>>,
+    ) -> Result<Running<'_>> {
         if !versions::is_supported(id) {
             return Err(AppError::Unexpected(format!("nieobsługiwana wersja {id}")));
         }
@@ -157,7 +165,7 @@ impl Installer {
         if running.is_some() {
             return Err(AppError::Busy);
         }
-        let lock = GameLock::hold(&self.paths)?;
+        let lock = lock(&self.paths)?;
         let cancel = running.insert(CancellationToken::new()).clone();
         Ok(Running {
             installer: self,
@@ -230,7 +238,7 @@ impl Installer {
 
     /// Pobiera brakujące i uszkodzone pliki. Dla gotowej wersji to naprawa i aktualizacja.
     pub async fn install(&self, id: &str, send: &(dyn Fn(Progress) + Sync)) -> Result<()> {
-        let running = self.begin(id)?;
+        let running = self.begin(id, GameLock::hold)?;
         let cancel = &running.cancel;
         let started = std::time::Instant::now();
         let folder = self.paths.version(id);
@@ -250,6 +258,7 @@ impl Installer {
                 size: 0,
                 mods: Vec::new(),
                 missing_mods: Vec::new(),
+                base: base_mods::list(),
             };
             if before.as_ref().is_none_or(|before| !before.complete) {
                 save(&self.record_path(id), &serde_json::to_vec_pretty(&record)?)?;
@@ -314,7 +323,8 @@ impl Installer {
     /// Przygotowuje start profilu.
     pub async fn launch(&self, id: &str, settings: Settings, memory: Memory) -> Result<Launch> {
         let profile = Data::load(&self.paths, id)?;
-        let _running = self.begin(&profile.version)?;
+        let shared = |paths: &Paths| GameLock::share(paths).map(Arc::new);
+        let _running = self.begin(&profile.version, shared)?;
         let installed = self.installed(&profile)?;
         let (paths, id) = (self.paths.clone(), id.to_owned());
         blocking(move || {
@@ -340,7 +350,8 @@ impl Installer {
         let folder = self.paths.version(id);
         let record = self
             .record(id)
-            .filter(|record| record.complete)
+            // Nowszy launcher może mieć więcej modów. Interfejs dociągnie je, tak jak każdy brak.
+            .filter(|record| record.complete && record.base == base_mods::list())
             .ok_or_else(|| missing(&self.record_path(id)))?;
         let version_path = folder.join(format!("{id}.json"));
         let fabric_path = folder.join("fabric.json");
@@ -385,7 +396,7 @@ impl Installer {
     }
 
     pub async fn remove(&self, id: &str) -> Result<()> {
-        let _running = self.begin(id)?;
+        let _running = self.begin(id, GameLock::hold)?;
         let removal = self.removal(id)?;
         blocking(move || removal.run()).await?;
         tracing::info!("usunięto wersję {id}");
@@ -776,6 +787,7 @@ mod tests {
                 size: 7,
                 mods: Vec::new(),
                 missing_mods: Vec::new(),
+                base: base_mods::list(),
             };
             let installer = &self.installer;
             save(
@@ -840,7 +852,7 @@ mod tests {
     #[tokio::test]
     async fn only_one_operation_at_a_time() {
         let setup = Setup::new();
-        let running = setup.installer.begin("26.2").unwrap();
+        let running = setup.installer.begin("26.2", GameLock::hold).unwrap();
         let second = setup.installer.remove("1.21.4").await;
         assert!(matches!(second, Err(AppError::Busy)));
         setup.installer.cancel();

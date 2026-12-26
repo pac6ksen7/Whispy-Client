@@ -14,6 +14,7 @@
   "play.resume": "Dokończ",
   "play.ready": "Gotowe do gry.",
   "play.starting": "Uruchamianie gry…",
+  "play.counting": "Uruchamianie gry… {seconds} s",
   "play.running": "Gra jest uruchomiona.",
   "play.none": "Pobierze też Javę, Fabric i mody podstawowe.",
   "play.partial": "Pobieranie przerwane. Ruszy od tego miejsca.",

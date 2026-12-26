@@ -150,6 +150,9 @@ impl Progress {
 /// Plik wybrany w systemowym oknie. Okno GTK nie dopisuje rozszerzenia, więc nie zapytało też
 /// o zastąpienie pliku, który już je ma.
 pub fn with_extension(chosen: &Path) -> PathBuf {
+    if is_portal(chosen) {
+        return chosen.to_owned();
+    }
     let has = |extension: &std::ffi::OsStr| extension.eq_ignore_ascii_case(EXTENSION);
     if chosen.extension().is_some_and(has) {
         return chosen.to_owned();
@@ -163,4 +166,15 @@ pub fn with_extension(chosen: &Path) -> PathBuf {
         path = chosen.with_file_name(names::numbered(&name, number));
     }
     path
+}
+
+/// Plik, który system udostępnił piaskownicy Flatpaka. Zapis pod inną nazwą nie trafiłby na dysk.
+fn is_portal(path: &Path) -> bool {
+    let mut parts = path.iter().skip(1);
+    let mut next = || parts.next().and_then(|part| part.to_str());
+    match (next(), next()) {
+        (Some("run"), Some("flatpak")) => next() == Some("doc"),
+        (Some("run"), Some("user")) => next().is_some() && next() == Some("doc"),
+        _ => false,
+    }
 }

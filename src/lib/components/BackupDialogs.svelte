@@ -16,6 +16,9 @@
   );
   const close = () => backup.close();
 
+  /** We Flatpaku system podaje zastępczy adres pliku, z którego tylko nazwa coś mówi. */
+  const shown = (path: string) => path.replace(/^\/run\/(user\/\d+|flatpak)\/doc\/.*\//, '');
+
   async function show(path: string) {
     try {
       await ipc.showBackup(path);
@@ -53,7 +56,7 @@
   </Dialog>
 {:else if step?.kind === 'saved'}
   <Dialog title={t('backup.saved')} error={backup.error} onclose={close}>
-    <p class="path">{step.path}</p>
+    <p class="path">{shown(step.path)}</p>
     <p>{t('backup.saved.text', { size: size(step.saved.size) })}</p>
     <p>{t('backup.accounts')}</p>
     {@render files(

@@ -51,8 +51,7 @@ const bootstrap: Bootstrap = {
   simpleEffects: query.has('simple'),
   dataFolder: '/home/ja/.local/share/whispy-client',
   needsProbe: false,
-  gameRunning: false,
-  crash: query.has('crash') ? { version: '26.2', cause: 'mods', details: ['Mod X requires Y, which is missing!'] } : null,
+  games: { running: query.has('gra'), crash: query.has('crash') ? { version: '26.2', cause: 'mods', details: ['Mod X requires Y, which is missing!'] } : null },
 };
 
 const entry = (title: string, issues: ModEntry['issues'] = []): ModEntry => ({
@@ -197,7 +196,7 @@ mockIPC(async (command, payload) => {
     return { gb: 4, freeGb: 5.1, isLow: query.has('low'), wantedGb: query.has('many') ? 6 : null };
   }
   if (command === 'play') return new Promise((resolve) => setTimeout(resolve, 3000));
-  if (command === 'game_ended') return new Promise((resolve) => setTimeout(() => resolve(null), 4000));
+  if (command === 'games_changed') return new Promise((resolve) => setTimeout(() => resolve({ running: false, crash: null }), 4000));
   if (command === 'plugin:window|is_maximized') return false;
   if (command === 'plugin:window|is_focused') return true;
   if (command === 'plugin:event|listen') return 1;

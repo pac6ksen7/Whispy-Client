@@ -22,6 +22,14 @@ export type Collector = 'auto' | 'g1' | 'zgc';
 
 export type AfterLaunch = 'hide' | 'keep' | 'close';
 
+/** Stan uruchomionych gier. */
+export interface Games {
+  /** Działa co najmniej jedna. */
+  running: boolean;
+  /** Awaria, której użytkownik jeszcze nie zamknął. */
+  crash: Crash | null;
+}
+
 export interface Crash {
   version: string;
   cause: 'memory' | 'mods' | 'graphics' | 'java' | 'unknown';
@@ -186,8 +194,7 @@ export interface Bootstrap {
   simpleEffects: boolean;
   dataFolder: string;
   needsProbe: boolean;
-  gameRunning: boolean;
-  crash: Crash | null;
+  games: Games;
 }
 
 export interface Area {
@@ -221,7 +228,7 @@ export const ipc = {
   memoryFor: (profile: string) => invoke<Assigned>('memory_for', { profile }),
   /** Kończy się, gdy gra się wczyta albo skończy wcześniej. */
   play: (profile: string) => invoke<void>('play', { profile }),
-  gameEnded: () => invoke<Crash | null>('game_ended'),
+  gamesChanged: (known: Games) => invoke<Games>('games_changed', { known }),
   openCrashReport: () => invoke<void>('open_crash_report'),
   forgetCrash: () => invoke<void>('forget_crash'),
   profiles: () => invoke<Profile[]>('profiles'),

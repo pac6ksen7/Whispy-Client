@@ -25,6 +25,9 @@
     if (installs.version && installs.downloading) {
       return t('play.other', { version: installs.version, percent: installs.percent });
     }
+    if (game.state === 'starting' && game.seconds > 0) {
+      return t('play.counting', { seconds: game.seconds });
+    }
     if (game.state !== 'idle') return t(`play.${game.state}`);
     if (status === 'ready' && mods.list) {
       if (mods.hasIssues) return t('play.issues');
@@ -38,6 +41,13 @@
     const profile = app.profile?.id;
     if (profile && status === 'ready') untrack(() => void mods.load(profile));
   });
+
+  // Obok działającej gry można uruchomić drugą, ale nie zmieniać plików, z których korzysta.
+  const blocked = $derived(
+    installs.version !== null ||
+      game.state === 'starting' ||
+      (game.state === 'running' && status !== 'ready'),
+  );
 
   /** Podpowiedź dla profilu z wieloma modami, któremu brakuje wolnej pamięci na większy przydział. */
   let memory = $state.raw<Assigned | null>(null);
@@ -86,7 +96,7 @@
       {:else}
         <Button
           class="big"
-          disabled={game.state !== 'idle' || installs.version !== null}
+          disabled={blocked}
           aria-describedby="play-note"
           onclick={start}
         >
@@ -96,7 +106,7 @@
     </div>
   </div>
   <p id="play-note">{note}</p>
-  <!-- Postęp zmienia się zbyt często, żeby czytnik ekranu miał go odczytywać. -->
+  <!-- Postęp i sekundy zmieniają się zbyt często, żeby czytnik ekranu miał je odczytywać. -->
   <p class="hidden" role="status">{game.state === 'idle' ? '' : t(`play.${game.state}`)}</p>
 </div>
 

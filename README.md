@@ -8,7 +8,7 @@
 
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri_v2-1a1a1a?style=flat-square&logo=tauri&logoColor=white)
-![Linux](https://img.shields.io/badge/Linux-.deb_%7C_.rpm-333333?style=flat-square&logo=linux&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-.flatpak-333333?style=flat-square&logo=linux&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-.exe-4d4d4d?style=flat-square)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.4_%7C_1.21.11_%7C_26.2-666666?style=flat-square)
 
@@ -30,19 +30,21 @@ Screenshot: add a file at docs/screenshot.png and remove the comment markers.
 
 You can find the files on the [Releases](../../releases/latest) page.
 
-### Linux Mint, Ubuntu, Debian
+### Linux
 
-Download the `.deb` file and double-click it, or install it from the terminal:
-
-```bash
-sudo apt install ./file-name.deb
-```
-
-### Fedora
+The `.flatpak` file works on any distribution with [Flatpak](https://flatpak.org/setup/). Linux Mint and Fedora already have it. On Ubuntu and Debian, install it first, then log out and back in:
 
 ```bash
-sudo dnf install ./file-name.rpm
+sudo apt install flatpak
 ```
+
+Download the `.flatpak` file and install it from the terminal:
+
+```bash
+flatpak install --user ./file-name.flatpak
+```
+
+The first installation also downloads the GNOME runtime from Flathub, about 600 MB, or 1 GB with an NVIDIA card. If you have the older `.deb` or `.rpm` version, uninstall it first. Your profiles and worlds will stay.
 
 ### Windows
 
@@ -58,11 +60,11 @@ You need a purchased copy of Minecraft: Java Edition and a 64-bit Intel or AMD p
 
 | | Minimum | Recommended |
 |:--|:--|:--|
-| **System** | Windows 10 (64-bit)<br>Linux Mint 21 / Ubuntu 22.04 / Debian 12 | Windows 11<br>Latest Linux Mint / Ubuntu / Fedora |
+| **System** | Windows 10 (64-bit)<br>Linux with Flatpak | Windows 11<br>Latest Linux Mint / Ubuntu / Fedora |
 | **Processor** | 64-bit Intel or AMD, 4 threads | 6 cores |
 | **Memory** | 4 GB RAM<br><sub>the game gets 2 GB</sub> | 8 GB RAM<br><sub>16 GB for more than 80 mods</sub> |
 | **Graphics** | OpenGL 4.5 and current drivers<br><sub>most cards from the last 12 years</sub> | Dedicated graphics card<br><sub>for shaders and a high render distance</sub> |
-| **Storage** | 1 GB free<br><sub>one version takes about 0.7 GB, all three 1 GB</sub> | 5 GB free on an SSD<br><sub>for worlds, mods and backups</sub> |
+| **Storage** | 1 GB free, 4 GB on Linux<br><sub>one version takes about 0.7 GB, all three 1 GB,<br>the GNOME runtime on Linux 2 to 3 GB</sub> | 5 GB free on an SSD<br><sub>for worlds, mods and backups</sub> |
 | **Internet** | For downloads and the first sign-in | |
 
 </div>
@@ -89,13 +91,19 @@ cargo install tauri-cli --version "^2.13" --locked
 cargo tauri dev
 ```
 
-Build packages for your system:
+Build the Windows installer or, on Linux, the program itself:
 
 ```bash
 cargo tauri build
 ```
 
-The packages are saved in `src-tauri/target/release/bundle`.
+On Linux, pack it into a `.flatpak` file. You need `flatpak` and `flatpak-builder`:
+
+```bash
+npm run flatpak
+```
+
+The files are saved in `src-tauri/target/release/bundle`.
 
 ## Legal
 

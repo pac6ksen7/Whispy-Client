@@ -12,7 +12,7 @@ use crate::backup::{
 use crate::disk::blocking;
 use crate::download::Progress;
 use crate::error::{AppError, Result};
-use crate::game::{self, Crash, GameLock};
+use crate::game::{self, Games};
 use crate::graphics::Graphics;
 use crate::install::{GameVersion, Installer};
 use crate::java;
@@ -42,8 +42,7 @@ pub struct Bootstrap {
     /// Interfejs ma narysować wzór i wywołać `probe_rendering`.
     needs_probe: bool,
     profiles: Vec<Profile>,
-    game_running: bool,
-    crash: Option<Crash>,
+    games: Games,
 }
 
 #[tauri::command]
@@ -56,9 +55,8 @@ pub fn bootstrap(
     let traces = [paths.settings(), paths.profiles(), paths.versions()];
     Bootstrap {
         first_run: !traces.iter().any(|path| path.exists()),
-        game_running: matches!(GameLock::hold(&paths), Err(AppError::GameRunning)),
+        games: Games::now(&paths),
         profiles: profiles::list(&paths),
-        crash: game::crash(&paths),
         settings: settings.get(),
         game_versions: installer.list(),
         app_version: env!("CARGO_PKG_VERSION"),
@@ -141,7 +139,7 @@ pub async fn play(
         .launch(&profile, chosen, settings.memory())
         .await?;
     let mut watcher = game::start(&paths, &launch)?;
-    let ready = game::until_ready(&paths, &mut watcher).await?;
+    let ready = game::until_ready(&paths, &launch, &mut watcher).await?;
     // W trybie deweloperskim interfejs serwuje polecenie, które kończy się razem z launcherem.
     if ready && after != AfterLaunch::Keep && !tauri::is_dev() {
         window::quit(&app);
@@ -377,15 +375,10 @@ pub fn show_backup(path: PathBuf) -> Result<()> {
     game::open_file(path.parent().unwrap_or(&path))
 }
 
-/// Czeka na koniec gry i zwraca opis awarii, jeśli do niej doszło.
+/// Czeka na koniec ostatniej gry albo awarię którejkolwiek. `known` to stan znany interfejsowi.
 #[tauri::command]
-pub async fn game_ended(paths: State<'_, Paths>) -> Result<Option<Crash>> {
-    let paths = paths.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        game::wait_until_ended(&paths)?;
-        Ok(game::crash(&paths))
-    })
-    .await?
+pub async fn games_changed(paths: State<'_, Paths>, known: Games) -> Result<Games> {
+    Ok(game::changed(&paths, &known).await)
 }
 
 #[tauri::command(async)]

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Whispy Client
+Comment=A fast and lightweight Minecraft client
+Comment[pl]=Szybki i lekki launcher do Minecrafta
+Exec=whispy-client
+Icon=io.github.pac6ksen7.Whispy-Client
+Categories=Game;
+StartupWMClass=whispy-client
+Terminal=false
