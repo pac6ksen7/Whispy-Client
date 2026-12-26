@@ -26,17 +26,6 @@ Screenshot: add a file at docs/screenshot.png and remove the comment markers.
 </div>
 -->
 
-## Features
-
-- One **Play** button: downloads Minecraft, Java, Fabric and the base mods, then starts the game.
-- Base mods: Sodium, Sodium Extra, Reese's Sodium Options and In-Game Account Switcher, downloaded from Modrinth.
-- Separate profiles with their own mods, worlds and settings.
-- Modrinth search that adds required libraries and warns about missing or conflicting mods.
-- Backup of profiles, worlds and settings in a single `.whispy` file that works on Linux and Windows. It never contains accounts.
-- Memory and Java settings matched to your computer. During the game only a tiny process stays open.
-
-You sign in inside the game, once for all profiles. The launcher never stores your tokens.
-
 ## Installation
 
 You can find the files on the [Releases](../../releases/latest) page.
@@ -110,6 +99,6 @@ The packages are saved in `src-tauri/target/release/bundle`.
 
 ## Legal
 
-Whispy Client is an unofficial project and is not affiliated with Mojang or Microsoft. You need a purchased copy of Minecraft to play.
+Whispy Client is an unofficial project and is not affiliated with Mojang or Microsoft.
 
 The Monocraft font is licensed under the SIL Open Font License 1.1, and the pixelarticons icons under the MIT license.
