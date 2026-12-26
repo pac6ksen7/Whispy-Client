@@ -1,0 +1,10 @@
+{
+  "login": "Log in",
+  "working": "Logging in…",
+  "password": "Log in: password needed",
+  "failed": "Log in again",
+  "offline": "No connection. Log in",
+  "server": "Server problem. Log in",
+  "not_owned": "This account has no Minecraft",
+  "no_accounts_mod": "In-Game Account Switcher is missing"
+}

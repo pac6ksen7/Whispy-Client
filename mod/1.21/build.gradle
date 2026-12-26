@@ -1,0 +1,23 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap'
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.4'
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    // Mod jest dostarczany osobno. Tu potrzebne są tylko nazwy jego klas.
+    modCompileOnly 'maven.modrinth:in-game-account-switcher:9.0.8+1.21.4-fabric'
+}
+
+// Launcher szuka pliku pod stałą nazwą.
+remapJar { archiveVersion = '' }
+
+tasks.withType(JavaCompile).configureEach { options.release = 21 }
+
+processResources {
+    // Ten sam plik działa na 1.21.4 i 1.21.11.
+    def values = [version: project.version, minecraft: '>=1.21.4 <=1.21.11', java: 21]
+    inputs.properties(values)
+    filesMatching('*.json') { expand values }
+}

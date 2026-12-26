@@ -1,0 +1,10 @@
+{
+  "login": "Zaloguj się",
+  "working": "Logowanie…",
+  "password": "Zaloguj się: potrzebne hasło",
+  "failed": "Zaloguj się ponownie",
+  "offline": "Brak połączenia. Zaloguj się",
+  "server": "Problem z serwerem. Zaloguj się",
+  "not_owned": "To konto nie ma Minecrafta",
+  "no_accounts_mod": "Brakuje In-Game Account Switcher"
+}

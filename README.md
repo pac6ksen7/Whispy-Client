@@ -10,7 +10,7 @@
 ![Windows](https://img.shields.io/badge/Windows-.exe-4d4d4d?style=flat-square)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.4_%7C_1.21.11_%7C_26.2-666666?style=flat-square)
 
-[Download](../../releases/latest) · [Building](#building-from-source)
+[Download](../../releases/latest) · [Building](#building-from-source) · [Polski](README.pl.md)
 
 </div>
 
@@ -23,6 +23,17 @@ Screenshot: add a file at docs/screenshot.png and remove the comment markers.
   <img src="docs/screenshot.png" alt="Whispy Client home screen" width="800">
 </div>
 -->
+
+## Features
+
+- One **Play** button: downloads Minecraft, Java, Fabric and the base mods, then starts the game.
+- Base mods: Sodium, Sodium Extra, Reese's Sodium Options and In-Game Account Switcher, downloaded from Modrinth.
+- Separate profiles with their own mods, worlds and settings.
+- Modrinth search that adds required libraries and warns about missing or conflicting mods.
+- Backup of profiles, worlds and settings in a single `.whispy` file that works on Linux and Windows. It never contains accounts.
+- Memory and Java settings matched to your computer. During the game only a tiny process stays open.
+
+You sign in inside the game, once for all profiles. The launcher never stores your tokens.
 
 ## Installation
 
@@ -50,6 +61,8 @@ The installer is not digitally signed, so Windows may show a SmartScreen warning
 
 ## Requirements
 
+You need a purchased copy of Minecraft: Java Edition and a 64-bit Intel or AMD processor (x86_64). You do not have to install Java. The hardware below follows the official requirements of the game.
+
 <div align="center">
 
 | | Minimum | Recommended |
@@ -65,21 +78,23 @@ The installer is not digitally signed, so Windows may show a SmartScreen warning
 
 ## Building from source
 
-You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org), and JDK 21 and 25. The JDKs are used to build the `whispy-start` mod, which handles the first in-game sign-in.
+You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and JDK 25. The JDK is only used to build the `whispy-start` mod, which handles the first in-game sign-in.
 
-Packages for Linux Mint, Ubuntu and Debian:
+Packages for Linux Mint 27 and Ubuntu 26.04:
 
 ```bash
-sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+sudo apt install --no-install-recommends build-essential file git libwebkit2gtk-4.1-dev librsvg2-dev nodejs npm rustup openjdk-25-jdk-headless
+rustup default stable
 ```
 
 Run the development version:
 
 ```bash
-git clone https://github.com/pac6ksen7/whispy-client.git
-cd whispy-client
+git clone https://github.com/pac6ksen7/Whispy-Client.git
+cd Whispy-Client
 npm install
-cargo install tauri-cli --version "^2" --locked
+npm run mod
+cargo install tauri-cli --version "^2.13" --locked
 cargo tauri dev
 ```
 
@@ -89,6 +104,10 @@ Build packages for your system:
 cargo tauri build
 ```
 
+The packages are saved in `src-tauri/target/release/bundle`.
+
 ## Legal
 
-Whispy Client is an unofficial project and is not affiliated with Mojang or Microsoft.F
+Whispy Client is an unofficial project and is not affiliated with Mojang or Microsoft. You need a purchased copy of Minecraft to play.
+
+The Monocraft font is licensed under the SIL Open Font License 1.1, and the pixelarticons icons under the MIT license.

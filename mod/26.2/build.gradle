@@ -1,0 +1,18 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.2'
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    // Mod jest dostarczany osobno. Tu potrzebne są tylko nazwy jego klas.
+    compileOnly 'maven.modrinth:in-game-account-switcher:9.0.8+26.2-fabric'
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+
+processResources {
+    def values = [version: project.version, minecraft: '~26.2', java: 25]
+    inputs.properties(values)
+    filesMatching('*.json') { expand values }
+}

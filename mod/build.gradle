@@ -1,0 +1,31 @@
+// Wspólne ustawienia obu odmian moda. Kod wspólny leży w src/common, a różnice w src/<wersja>.
+subprojects {
+    apply plugin: 'java'
+
+    version = mod_version
+    base.archivesName = "whispy-start-${project.name}"
+
+    sourceSets.main {
+        java.srcDirs = [rootProject.file('src/common/java'), rootProject.file("src/${project.name}/java")]
+        resources.srcDirs = [rootProject.file('src/common/resources')]
+    }
+
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup 'maven.modrinth' }
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs += ['-Xlint:all,-processing,-classfile', '-Werror']
+    }
+
+    // Launcher szuka plików pod stałą nazwą, bez numeru wersji moda.
+    tasks.withType(Jar).configureEach {
+        archiveVersion = ''
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "whispy-start",
+  "version": "${version}",
+  "name": "Whispy Start",
+  "description": "Asks for a Microsoft account that owns Minecraft before the first game on this computer.",
+  "environment": "client",
+  "mixins": ["whispy-start.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}"
+  }
+}

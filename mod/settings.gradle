@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+    }
+    plugins {
+        // Minecraft 1.21 jest zaciemniony i wymaga przemapowania, a 26.2 już nie.
+        id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+        id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    }
+}
+
+rootProject.name = 'whispy-start'
+include '1.21', '26.2'
