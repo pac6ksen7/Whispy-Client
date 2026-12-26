@@ -22,22 +22,55 @@ pub struct Paths {
 }
 
 /// Java na Windowsie zna tylko litery ze strony kodowej systemu, więc z folderu „Łukasz” na
-/// angielskim Windowsie by nie ruszyła. Krótka nazwa tego samego folderu ma same litery ASCII.
+/// angielskim Windowsie by nie ruszyła. Krótka nazwa tego samego folderu ma same litery ASCII,
+/// a gdy krótkie nazwy są na dysku wyłączone, zastępuje ją połączenie z prostą ścieżką.
 #[cfg(windows)]
 fn for_java(folder: PathBuf) -> PathBuf {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
 
-    if folder.to_str().is_some_and(str::is_ascii) {
+    if is_ascii(&folder) {
         return folder;
     }
     let long: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
     let mut short = [0; 1024];
     let length =
         unsafe { GetShortPathNameW(long.as_ptr(), short.as_mut_ptr(), short.len() as u32) };
-    match short.get(..length as usize) {
-        Some(short) if length > 0 => std::ffi::OsString::from_wide(short).into(),
-        _ => folder,
+    let short = short.get(..length as usize).unwrap_or_default();
+    let short = PathBuf::from(std::ffi::OsString::from_wide(short));
+    if !short.as_os_str().is_empty() && is_ascii(&short) {
+        return short;
+    }
+    let common = std::env::var_os("ProgramData").map(PathBuf::from);
+    common
+        .filter(|common| is_ascii(common))
+        .and_then(|common| simple_link(&folder, &common).ok())
+        .unwrap_or(folder)
+}
+
+#[cfg(windows)]
+fn is_ascii(path: &Path) -> bool {
+    path.to_str().is_some_and(str::is_ascii)
+}
+
+/// Połączenie w `common`, które prowadzi do `folder`. Każdy folder ma własne, zawsze to samo.
+#[cfg(windows)]
+fn simple_link(folder: &Path, common: &Path) -> std::io::Result<PathBuf> {
+    // FNV-1a: wynik nie może się zmienić między wersjami launchera.
+    let bytes = folder.as_os_str().as_encoded_bytes().iter();
+    let hash = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    let link = common.join(format!("{DIR_NAME}-{hash:016x}"));
+    if fs::symlink_metadata(&link).is_err() {
+        // Launcher i strażnik gry mogą robić to naraz, więc liczy się tylko, dokąd prowadzi.
+        let _ = crate::accounts::create_link(folder, &link);
+    }
+    // Folder jest wspólny dla wszystkich osób, więc pod tą nazwą mogłoby leżeć coś obcego.
+    if fs::canonicalize(&link)? == fs::canonicalize(folder)? {
+        Ok(link)
+    } else {
+        Err(std::io::ErrorKind::AlreadyExists.into())
     }
 }
 
@@ -160,6 +193,25 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn simple_link_leads_to_the_same_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Użytkownik Łukasz");
+        let common = dir.path().join("common");
+        fs::create_dir_all(&folder).unwrap();
+        fs::create_dir_all(&common).unwrap();
+        let link = simple_link(&folder, &common).unwrap();
+        fs::write(link.join("plik"), "x").unwrap();
+        assert!(folder.join("plik").exists());
+        assert_eq!(simple_link(&folder, &common).unwrap(), link);
+
+        // Cudzy folder pod tą nazwą nie może udawać danych launchera.
+        fs::remove_dir(&link).unwrap();
+        fs::create_dir(&link).unwrap();
+        assert!(simple_link(&folder, &common).is_err());
+    }
 
     #[test]
     fn paths_from_the_network_cannot_escape() {

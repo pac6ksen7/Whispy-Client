@@ -45,8 +45,6 @@ Pliki są w zakładce Releases.
 - **Linux Mint, Ubuntu, Debian:** kliknij dwa razy plik `.deb` albo zainstaluj go w terminalu: `sudo apt install ./nazwa-pliku.deb`.
 - **Fedora:** `sudo dnf install ./nazwa-pliku.rpm`.
 
-`SHA256SUMS.txt` pozwala sprawdzić, czy plik pobrał się bez zmian.
-
 Dane launchera są w `~/.local/share/whispy-client`, a na Windowsie w `%APPDATA%\WhispyClient`. Odinstalowanie programu ich nie usuwa. Launcher nie zmienia `.minecraft` ani plików innych launcherów.
 
 ## Pobieranie wersji

@@ -129,7 +129,6 @@ jobs:
           mkdir wydanie
           find pliki -type f -exec mv -t wydanie {} +
           cd wydanie
-          # GitHub sam zamienia spacje w nazwach, a wtedy nie zgadzałyby się z listą sum.
+          # GitHub zamienia spacje w nazwach na kropki, a myślniki są czytelniejsze.
           for file in *' '*; do mv -- "$file" "${file// /-}"; done
-          sha256sum -- * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes -- *
