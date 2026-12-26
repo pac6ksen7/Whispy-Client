@@ -52,23 +52,6 @@ Download and run the `.exe` installer.
 
 The installer is not digitally signed, so Windows may show a SmartScreen warning. Only run files downloaded from the Releases page of this repository.
 
-## Requirements
-
-You need a purchased copy of Minecraft: Java Edition and a 64-bit Intel or AMD processor (x86_64). You do not have to install Java. The table describes the launcher with its base mods, not vanilla Minecraft. Sodium needs OpenGL 4.5. Vulkan is optional and only available in 26.2.
-
-<div align="center">
-
-| | Minimum | Recommended |
-|:--|:--|:--|
-| **System** | Windows 10 (64-bit)<br>Linux with Flatpak | Windows 11<br>Latest Linux Mint / Ubuntu / Fedora |
-| **Processor** | 64-bit Intel or AMD, 4 threads | 6 cores |
-| **Memory** | 4 GB RAM<br><sub>the game gets 2 GB</sub> | 8 GB RAM<br><sub>16 GB for more than 80 mods</sub> |
-| **Graphics** | OpenGL 4.5 and current drivers<br><sub>most cards from the last 12 years</sub> | Dedicated graphics card<br><sub>for shaders and a high render distance</sub> |
-| **Storage** | 1 GB free, 4 GB on Linux<br><sub>one version takes about 0.7 GB, all three 1 GB,<br>the GNOME runtime on Linux 2 to 3 GB</sub> | 5 GB free on an SSD<br><sub>for worlds, mods and backups</sub> |
-| **Internet** | For downloads and the first sign-in | |
-
-</div>
-
 ## Building from source
 
 You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and JDK 25. The JDK is only used to build the `whispy-start` mod, which handles the first in-game sign-in.
