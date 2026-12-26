@@ -12,7 +12,7 @@
 ![Windows](https://img.shields.io/badge/Windows-.exe-4d4d4d?style=flat-square)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.4_%7C_1.21.11_%7C_26.2-666666?style=flat-square)
 
-[Download](../../releases/latest) · [Building](#building-from-source) · [Polski](README.pl.md)
+[Download](../../releases/latest) · [Building](#building-from-source)
 
 </div>
 
