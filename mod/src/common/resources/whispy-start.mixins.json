@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "pl.whispy.start.mixin",
   "compatibilityLevel": "JAVA_${java}",
-  "client": ["ConnectScreenMixin", "MainMixin", "MinecraftMixin", "TitleScreenMixin"],
+  "client": ["ConnectScreenMixin", "HardwareCryptMixin", "MainMixin", "MinecraftMixin", "TitleScreenMixin"],
   "injectors": {
     "defaultRequire": 1
   }

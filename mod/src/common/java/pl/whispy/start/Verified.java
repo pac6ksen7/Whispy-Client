@@ -12,7 +12,7 @@ import com.google.gson.JsonParser;
 
 /** Zapamiętane na tym komputerze konto, które ma Minecrafta. Nigdy nie zawiera tokenu. */
 record Verified(String name, UUID uuid) {
-    private static Path file() {
+    static Path file() {
         String path = System.getProperty("whispy.verified");
         return path == null ? null : Path.of(path);
     }
